@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IIIF Snowflake GIF Generator</title>
+  <meta name="description" content="Turn any IIIF image into a seamlessly looping D6 kaleidoscope snowflake GIF directly in your browser. 100% real archival pixels, zero AI.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <p class="eyebrow">Open Archive Remix &middot; D6 Symmetry</p>
+    <h1>IIIF Snowflake GIF Generator</h1>
+    <p class="lede">Paste any IIIF image URL (or a Wellcome Collection work link) to fold a single 30&deg; slice twelve times into a seamlessly looping snowflake GIF&mdash;entirely in your browser.</p>
+  </header>
+
+  <main class="studio">
+    <section class="stage-panel" aria-label="Live snowflake preview">
+      <div class="stage-frame">
+        <canvas id="previewCanvas" width="520" height="520" aria-label="Animated kaleidoscope snowflake preview"></canvas>
+      </div>
+      <div class="export-bar">
+        <button type="button" id="exportGifBtn" class="btn btn-primary">Export GIF</button>
+        <button type="button" id="exportPngBtn" class="btn btn-secondary">Save PNG</button>
+        <button type="button" id="pauseBtn" class="btn btn-ghost" aria-pressed="false">Pause</button>
+      </div>
+      <div id="exportProgressWrap" class="progress-wrap" hidden>
+        <label for="exportProgress" id="exportProgressLabel">Encoding GIF&hellip;</label>
+        <progress id="exportProgress" max="100" value="0"></progress>
+      </div>
+      <p id="statusMsg" class="status-msg" role="status" aria-live="polite"></p>
+      <p class="export-note">Exports are tightly cropped to the snowflake only&mdash;no text, borders, or source preview. Aim for under 5&nbsp;MB for LinkedIn GIF uploads.</p>
+    </section>
+
+    <aside class="controls-panel" aria-label="Snowflake controls">
+      <form id="sourceForm" class="control-group" novalidate>
+        <label for="iiifInput" class="group-label">IIIF Image or Wellcome URL</label>
+        <div class="url-row">
+          <input
+            type="url"
+            id="iiifInput"
+            name="iiif"
+            placeholder="https://iiif.wellcomecollection.org/image/V0040154/info.json"
+            autocomplete="url"
+            spellcheck="false"
+            required
+          >
+          <button type="submit" class="btn btn-secondary">Load</button>
+        </div>
+        <p class="hint">Accepts <code>info.json</code>, full IIIF image URLs, base URIs, or <code>wellcomecollection.org/works/&hellip;</code> links.</p>
+        <div class="upload-row">
+          <label for="fileInput" class="file-label">Or upload a local image</label>
+          <input type="file" id="fileInput" accept="image/*" class="sr-only">
+          <span class="hint-inline">(fallback if a IIIF server blocks CORS)</span>
+        </div>
+      </form>
+
+      <div class="control-group">
+        <span class="group-label">Wellcome Collection Presets</span>
+        <div id="presetList" class="preset-grid" role="group" aria-label="Wellcome Collection sample images"></div>
+      </div>
+
+      <div class="control-group">
+        <div class="label-row">
+          <span class="group-label">Sample Center</span>
+          <span class="hint-inline">Click or drag to move</span>
+        </div>
+        <canvas id="cropCanvas" width="320" height="200" class="crop-canvas" aria-label="Source image crop center picker"></canvas>
+      </div>
+
+      <div class="control-group grid-2">
+        <div>
+          <label for="shapeSelect" class="field-label">Crystal Shape</label>
+          <select id="shapeSelect">
+            <option value="rosette">Cathedral Rosette</option>
+            <option value="sectored">Sectored Plate</option>
+            <option value="dendrite">Stellar Dendrite</option>
+            <option value="star">Radiant Star Plate</option>
+            <option value="filigree">Fernlike Filigree</option>
+            <option value="double">Double-Plate Star</option>
+          </select>
+        </div>
+        <div>
+          <label for="bgSelect" class="field-label">Background</label>
+          <select id="bgSelect">
+            <option value="midnight">Midnight Indigo</option>
+            <option value="pine">Deep Pine</option>
+            <option value="obsidian">Obsidian</option>
+            <option value="ivory">Warm Ivory</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="control-group sliders">
+        <div class="slider-field">
+          <div class="label-row">
+            <label for="radiusRange" class="field-label">Sample Radius</label>
+            <output id="radiusOut" for="radiusRange">34%</output>
+          </div>
+          <input type="range" id="radiusRange" min="15" max="48" value="34">
+        </div>
+
+        <div class="slider-field">
+          <div class="label-row">
+            <label for="framesRange" class="field-label">Frames (smoothness)</label>
+            <output id="framesOut" for="framesRange">36</output>
+          </div>
+          <input type="range" id="framesRange" min="18" max="48" step="2" value="36">
+        </div>
+
+        <div class="slider-field">
+          <div class="label-row">
+            <label for="speedRange" class="field-label">Loop Duration</label>
+            <output id="speedOut" for="speedRange">3.6 s</output>
+          </div>
+          <input type="range" id="speedRange" min="1.5" max="8" step="0.1" value="3.6">
+        </div>
+
+        <div class="slider-field">
+          <div class="label-row">
+            <label for="sizeSelect" class="field-label">Export Size</label>
+            <span class="hint-inline">Smaller = smaller GIF</span>
+          </div>
+          <select id="sizeSelect">
+            <option value="360">360 &times; 360 px</option>
+            <option value="440">440 &times; 440 px</option>
+            <option value="520" selected>520 &times; 520 px</option>
+          </select>
+        </div>
+
+        <label class="check-row" for="spinCheck">
+          <input type="checkbox" id="spinCheck">
+          <span>Gentle outer spin (60&deg; seamless loop)</span>
+        </label>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <p>100% client-side. Built with HTML5 Canvas and <a href="https://github.com/mattdesl/gifenc" rel="noopener">gifenc</a> (MIT). Sample images via <a href="https://wellcomecollection.org" rel="noopener">Wellcome Collection</a> (Public Domain Mark; Father Christmas trade card is CC-BY 4.0).</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
